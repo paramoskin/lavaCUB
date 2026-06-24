@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Лавовый Квадрат: Сбербанк Эдишн</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+        body {
+            margin: 0;
+            padding: 0;
+            background: radial-gradient(circle, #25123e 0%, #090410 100%);
+            overflow: hidden;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            height: 100vh;
+            cursor: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* UI Игры */
+        #ui {
+            position: absolute;
+            top: 25px;
+            left: 25px;
+            color: #e2e8f0;
+            font-size: 22px;
+            font-weight: bold;
+            text-shadow: 0 0 10px rgba(168, 85, 247, 0.8);
+            z-index: 10;
+            line-height: 1.4;
+        }
+        #speed-info { font-size: 15px; color: #c084fc; }
+        #hitbox-info { font-size: 13px; color: #38bdf8; }
+        #cheat-status { font-size: 14px; color: #00ffff; margin-top: 5px; display: none; }
+
+        .game-btn {
+            margin-top: 10px;
+            margin-right: 5px;
+            padding: 8px 14px;
+            background: #a855f7;
+            color: white;
+            border: 2px solid #c084fc;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(168, 85, 247, 0.5);
+            transition: 0.2s transform, 0.2s box-shadow;
+        }
+        .game-btn:hover { background: #c084fc; box-shadow: 0 0 15px #c084fc; transform: scale(1.05); }
+        #reset-game-btn { background: #10b981; border-color: #34d399; box-shadow: 0 0 10px rgba(16,185,129,0.5); }
+        #shrink-hitbox-btn { background: #0284c7; border-color: #38bdf8; box-shadow: 0 0 10px rgba(56,189,248,0.5); }
+        #shrink-speed-btn { background: #e11d48; border-color: #fb7185; box-shadow: 0 0 10px rgba(225,29,72,0.5); }
+        #shrink-speed-btn:hover { background: #f43f5e; box-shadow: 0 0 15px #fb7185; }
+
+        /* ДИЗАЙН СБЕРБАНКА */
+        #sber-credit-container {
+            position: absolute;
+            top: 25px;
+            right: 25px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 10px;
+        }
+        #sber-btn {
+            display: none; /* Появится при 100 очках */
+            background: linear-gradient(135deg, #00875a 0%, #21a038 100%);
+            color: white;
+            border: 2px solid #ffffff;
+            border-radius: 12px;
+            padding: 12px 20px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(0, 135, 90, 0.4);
+            font-family: Arial, sans-serif;
+            transition: 0.2s;
+        }
+        #sber-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0, 135, 90, 0.6); }
+        #sber-timer {
+            display: none;
+            background: rgba(0, 0, 0, 0.8);
+            color: #ff3333;
+            border: 2px solid #ff3333;
+            padding: 8px 15px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 18px;
+            font-weight: bold;
+            text-shadow: 0 0 10px #ff0000;
+            animation: blinker 1s linear infinite;
+        }
+        @keyframes blinker { 50% { opacity: 0.7; } }
+
+        /* Квадрат-цель */
+        #target {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: #00ffff;
+            box-shadow: 0 0 25px #00ffff, 0 0 50px #a855f7;
+            border-radius: 10px;
+            z-index: 5;
+        }
+
+        /* Лавовые лужи */
+        .lava-puddle {
+            position: absolute;
+            width: 50px;
+            height: 50px;
+            background: radial-gradient(circle, #ff4500 20%, #ffcc00 80%);
+            box-shadow: 0 0 20px #ff4500, inset 0 0 10px #8b0000;
+            border-radius: 35% 65% 60% 40% / 45% 45% 55% 55%;
+            pointer-events: none;
+            z-index: 2;
+            animation: pulse 2s infinite alternate;
+        }
+        @keyframes pulse {
+            0% { transform: scale(0.95); opacity: 0.8; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+
+        /* КОЛХОЗНАЯ КНОПКА СТАНДОФ ТОП */
+        #standoff-button {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            width: 180px;
+            height: 60px;
+            background: #00ff00 !important;
+            border: 5px dashed #ff00ff !important;
+            color: #ff0000;
+            font-size: 16px;
+            font-weight: 900;
+            font-family: "Impact", sans-serif;
+            text-align: center;
+            line-height: 50px;
+            z-index: 100;
+            cursor: pointer;
+            box-shadow: 10px 10px 0px #0000ff;
+            animation: kolhozBlink 0.5s infinite alternate;
+        }
+        @keyframes kolhozBlink {
+            0% { color: #ff0000; background: #00ff00; border-color: #ff00ff; }
+            100% { color: #ffff00; background: #ff00ff; border-color: #00ff00; }
+        }
+
+        /* КНОПКА КАЗИНО */
+        #casino-toggle-btn {
+            position: absolute;
+            bottom: 15px;
+            right: 15px;
+            padding: 12px 24px;
+            background: linear-gradient(45deg, #ffcc00, #ff0055);
+            color: white;
+            font-size: 18px;
+            font-weight: bold;
+            border: 3px solid #fff;
+            border-radius: 30px;
+            box-shadow: 0 0 20px #ff0055, 0 0 40px #ffcc00;
+            cursor: pointer;
+            z-index: 100;
+            font-family: 'Comic Sans MS', sans-serif;
+        }
+
+        /* МОДАЛКА КАЗИНО + АНИМАЦИЯ ПОЯВЛЕНИЯ */
+        #casino-modal {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0.7);
+            width: 480px;
+            background: #111;
+            border: 5px solid #ffcc00;
+            box-shadow: 0 0 60px rgba(255, 204, 0, 0.7);
+            border-radius: 20px;
+            padding: 20px;
+            z-index: 1000;
+            color: white;
+            text-align: center;
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        #casino-modal.show {
+            display: block;
+            transform: translate(-50%, -50%) scale(1);
+            opacity: 1;
+        }
+        .casino-title {
+            font-size: 26px;
+            color: #ffcc00;
+            font-weight: bold;
+            text-shadow: 0 0 15px #ffcc00;
+            margin-bottom: 5px;
+        }
+        .casino-nav {
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 15px;
+            border-bottom: 2px solid #333;
+            padding-bottom: 10px;
+        }
+        .nav-tab {
+            background: #222;
+            color: #ccc;
+            border: 1px solid #444;
+            padding: 6px 12px;
+            cursor: pointer;
+            font-size: 12px;
+            font-weight: bold;
+            border-radius: 4px;
+            transition: background 0.2s;
+        }
+        .nav-tab.active { background: #ffcc00; color: #000; border-color: #fff; }
+        
+        /* АНИМАЦИЯ ЭКРАНОВ */
+        .casino-screen { 
+            display: none; 
+            min-height: 140px; 
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.25s ease-out;
+        }
+        .casino-screen.active { 
+            display: block; 
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .bet-box { margin: 10px 0; font-size: 14px; }
+        .bet-input { width: 70px; background: #222; color: #fff; border: 1px solid #ffcc00; padding: 4px; text-align: center; border-radius: 4px; font-weight: bold;}
+
+        /* ИГРЫ */
+        #slots-container { display: flex; justify-content: center; gap: 15px; margin: 15px 0; background: #1a1a1a; padding: 10px; border-radius: 10px; }
+        .slot-box { width: 55px; height: 55px; background: white; color: black; font-size: 32px; line-height: 55px; border-radius: 5px; font-weight: bold; }
+        .roulette-wheel { font-size: 40px; margin: 15px 0; display: inline-block; transition: transform 0.6s cubic-bezier(0.1, 0.8, 0.3, 1); }
+        .roulette-btn { padding: 8px 16px; font-weight: bold; border: none; border-radius: 4px; cursor: pointer; margin: 0 5px; }
+        .btn-red { background: #ef4444; color: white; }
+        .btn-black { background: #1e293b; color: white; border: 1px solid #475569; }
+        .thimble-container { display: flex; justify-content: center; gap: 30px; margin: 20px 0; }
+        .thimble { font-size: 45px; cursor: pointer; transition: transform 0.2s; }
+        .thimble:hover { transform: translateY(-10px); }
+
+        .action-btn { background: #22c55e; color: white; border: none; padding: 10px 20px; font-size: 15px; font-weight: bold; border-radius: 5px; cursor: pointer; margin-top: 10px; box-shadow: 0 4px 0 #15803d;}
+        .action-btn:active { transform: translateY(4px); box-shadow: none; }
+        .close-casino { background: #ef4444; box-shadow: 0 4px 0 #b91c1c; }
+
+        /* КАСТОМНЫЙ КУРСОР-БАНАН */
+        #custom-cursor { 
+            position: absolute; 
+            width: 12px; 
+            height: 12px; 
+            background: #fff; 
+            border-radius: 50%; 
+            pointer-events: none; 
+            z-index: 9999; 
+            transform: translate(-50%, -50%); 
+            box-shadow: 0 0 10px #fff;
+        }
+        #custom-cursor.banana::before {
+            content: '🍌';
+            font-size: 32px;
+            position: absolute;
+            top: -15px;
+            left: -15px;
+        }
+        #custom-cursor.banana { background: transparent; box-shadow: none; }
+
+        #cursor-aura { position: absolute; border: 1px solid rgba(168, 85, 247, 0.4); background: rgba(168, 85, 247, 0.06); border-radius: 50%; pointer-events: none; z-index: 998; transform: translate(-50%, -50%); }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <!-- Сбербанк Блок -->
+        <div id="sber-credit-container">
+            <button id="sber-btn">🟢 Сбербанк: Взять кредит (15000 очк.)</button>
+            <div id="sber-timer">ВРЕМЯ НА ВОЗВРАТ: 01:00</div>
+        </div>
+
+        <div id="standoff-button">ЖМИ СТАНДОФ ТОП</div>
+        <button id="casino-toggle-btn">🎰 КАЗИНО 🎰</button>
+        
+        <div id="ui">
+            <div>Очки: <span id="score">20</span></div>
+            <div id="speed-info">Скорость: x<span id="speed-val">1.00</span></div>
+            <div id="hitbox-info">Бонус радиуса клика: <span id="hitbox-val">0</span>px</div>
+            <div id="cheat-status">Режим [СТАНДОФ ТОП] АКТИВЕН</div>
+            <button class="game-btn" id="clear-lava-btn">Очистить лаву</button>
+            <button class="game-btn" id="shrink-hitbox-btn">Урезать хитбокс (-5px)</button>
+            <button class="game-btn" id="shrink-speed-btn">Урезать скорость (-0.5x)</button>
+            <button class="game-btn" id="reset-game-btn">Вернуться к началу ♫</button>
+        </div>
+
+        <div id="target"></div>
+        <div id="custom-cursor"></div>
+        <div id="cursor-aura"></div>
+    </div>
+
+    <!-- МОДАЛКА КАЗИНО -->
+    <div id="casino-modal">
+        <div class="casino-title">🎰 БАНАНОВЫЙ ВЕГАС 🎰</div>
+        <div class="casino-nav">
+            <div class="nav-tab active" data-tab="slots">🎰 СЛОТЫ</div>
+            <div class="nav-tab" data-tab="roulette">🎡 РУЛЕТКА</div>
+            <div class="nav-tab" data-tab="thimbles">🥛 НАПЁРСТКИ</div>
+        </div>
+        <div class="bet-box">
+            Ставка: <input type="number" id="casino-bet" class="bet-input" value="5" min="1"> очков
+        </div>
+
+        <!-- СЛОТЫ -->
+        <div class="casino-screen active" id="screen-slots">
+            <div id="slots-container">
+                <div class="slot-box" id="slot1">🔥</div>
+                <div class="slot-box" id="slot2">💎</div>
+                <div class="slot-box" id="slot3">🍋</div>
+            </div>
+            <button class="action-btn" id="spin-btn">КРУТИТЬ БАРАБАН</button>
+        </div>
+
+        <!-- РУЛЕТКА -->
+        <div class="casino-screen" id="screen-roulette">
+            <div style="min-height: 70px;"><div class="roulette-wheel" id="roulette-ball">⚫</div></div>
+            <div style="margin-bottom: 10px;">Выбери цвет:</div>
+            <button class="roulette-btn btn-red" id="roll-red">КРАСНОЕ (x2)</button>
+            <button class="roulette-btn btn-black" id="roll-black">ЧЕРНОЕ (x2)</button>
+        </div>
+
+        <!-- НАПЁРСТКИ -->
+        <div class="casino-screen" id="screen-thimbles">
+            <div style="margin-bottom: 5px;">Где алмаз? Нажми на напёрсток:</div>
+            <div class="thimble-container">
+                <div class="thimble" data-idx="0">🪣</div>
+                <div class="thimble" data-idx="1">🪣</div>
+                <div class="thimble" data-idx="2">🪣</div>
+            </div>
+        </div>
+
+        <div id="casino-msg" style="margin: 15px 0 5px 0; font-weight: bold; color: #ffcc00; min-height: 20px;">Удачной лудомании!</div>
+        <button class="action-btn close-casino" id="close-casino-btn">ВЕРНУТЬСЯ В ИГРУ</button>
+    </div>
+
+    <script>
+        const container = document.getElementById('game-container');
+        const target = document.getElementById('target');
+        const scoreEl = document.getElementById('score');
+        const speedEl = document.getElementById('speed-val');
+        const hitboxEl = document.getElementById('hitbox-val');
+        const cheatStatusEl = document.getElementById('cheat-status');
+        const standoffBtn = document.getElementById('standoff-button');
+        const clearLavaBtn = document.getElementById('clear-lava-btn');
+        const shrinkHitboxBtn = document.getElementById('shrink-hitbox-btn');
+        const shrinkSpeedBtn = document.getElementById('shrink-speed-btn');
+        const resetGameBtn = document.getElementById('reset-game-btn');
+        const cursor = document.getElementById('custom-cursor');
+        const aura = document.getElementById('cursor-aura');
+
+        const sberBtn = document.getElementById('sber-btn');
+        const sberTimer = document.getElementById('sber-timer');
+
+        const casinoToggleBtn = document.getElementById('casino-toggle-btn');
+        const casinoModal = document.getElementById('casino-modal');
+        const closeCasinoBtn = document.getElementById('close-casino-btn');
+        const betInput = document.getElementById('casino-bet');
+        const casinoMsg = document.getElementById('casino-msg');
+
+        let score = 20, baseSpeed = 3.5, speedMultiplier = 1.0, currentSpeed = baseSpeed;
+        let standoffMode = false, isCasinoOpen = false, hitboxPenalty = 0;
+        let hasCredit = false, creditTimeLeft = 60, creditInterval = null;
+        const targetSize = 50;
+        let posX = Math.random() * (window.innerWidth - targetSize), posY = Math.random() * (window.innerHeight - targetSize);
+        let angle = Math.random() * Math.PI * 2, dx = Math.cos(angle), dy = Math.sin(angle), mouseX = 0, mouseY = 0;
+
+        // --- ТОЧНЫЙ САУНДТРЕК MINECRAFT (По нотам из видео) ---
+        let audioCtx = null;
+        function playMinecraftAtmosphere() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            let now = audioCtx.currentTime;
+
+            // Ноты баса и основной меланхоличной темы C418
+            const chords = [
+                { f: 164.81, d: 2.5 }, { f: 220.00, d: 2.5 }, { f: 329.63, d: 2.0 }, // Ми-Ля-Ми
+                { f: 392.00, d: 1.5 }, { f: 440.00, d: 1.5 }, { f: 493.88, d: 3.0 }  // Соль-Ля-Си
+            ];
+
+            chords.forEach((note, index) => {
+                let osc = audioCtx.createOscillator();
+                let gainNode = audioCtx.createGain();
+                
+                osc.type = 'sine'; 
+                osc.frequency.setValueAtTime(note.f, now + (index * 0.8));
+                
+                // Мягкая атака и очень долгое затухание (пад-эффект майнкрафта)
+                gainNode.gain.setValueAtTime(0, now + (index * 0.8));
+                gainNode.gain.linearRampToValueAtTime(0.12, now + (index * 0.8) + 0.3);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, now + (index * 0.8) + note.d);
+
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                
+                osc.start(now + (index * 0.8));
+                osc.stop(now + (index * 0.8) + note.d);
+            });
+        }
+
+        // Кнопка сброса и музыки
+        resetGameBtn.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            score = 0; updateScoreUI();
+            speedMultiplier = 1.0; hitboxPenalty = 0;
+            document.querySelectorAll('.lava-puddle').forEach(p => p.remove());
+            updateCursorAura();
+            playMinecraftAtmosphere();
+        });
+
+        // --- ЛОГИКА СБЕРБАНК КРЕДИТА ---
+        function updateScoreUI() {
+            scoreEl.textContent = score;
+            if (score >= 100 && !hasCredit) {
+                sberBtn.style.display = 'block';
+            }
+        }
+
+        sberBtn.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            if (!hasCredit) {
+                // Берем кредит
+                hasCredit = true;
+                score += 15000;
+                updateScoreUI();
+                sberBtn.textContent = '🟢 Сбербанк: Вернуть кредит (15000 очк.)';
+                sberTimer.style.display = 'block';
+                sberTimer.textContent = `ВРЕМЯ НА ВОЗВРАТ: 01:00`;
+                
+                creditInterval = setInterval(() => {
+                    creditTimeLeft--;
+                    let mins = Math.floor(creditTimeLeft / 60).toString().padStart(2, '0');
+                    let secs = (creditTimeLeft % 60).toString().padStart(2, '0');
+                    sberTimer.textContent = `ВРЕМЯ НА ВОЗВРАТ: ${mins}:${secs}`;
+
+                    if (creditTimeLeft <= 0) {
+                        clearInterval(creditInterval);
+                        // КРАШ ИГРЫ ПРИ БАНКРОТСТВЕ
+                        document.body.innerHTML = `<div style="color:red; font-size:40px; text-align:center; margin-top:20vh; font-family:Impact;">КОЛЛЕКТОРЫ СБЕРА ПРИШЛИ ЗА ТОБОЙ! БАНКРОТ! Игра крашнута.</div>`;
+                        while(true) {} // Вешаем вкладку намертво
+                    }
+                }, 1000);
+            } else {
+                // Возвращаем кредит
+                if (score >= 15000) {
+                    score -= 15000;
+                    hasCredit = false;
+                    clearInterval(creditInterval);
+                    sberBtn.style.display = 'none';
+                    sberTimer.style.display = 'none';
+                    sberBtn.textContent = '🟢 Сбербанк: Взять кредит (15000 очк.)';
+                    creditTimeLeft = 60;
+                    updateScoreUI();
+                    alert('Поздравляем! Кредит успешно закрыт. Сбербанк одобряет вас!');
+                } else {
+                    alert('Недостаточно средств для закрытия долга!');
+                }
+            }
+        });
+
+        // --- ПЛАВНОЕ ЗАЖАТИЕ КНОПОК УРЕЗАНИЯ ХИТБОКСА И СКОРОСТИ ---
+        let holdInterval = null;
+        function startHolding(action) {
+            if (holdInterval) return;
+            action(); // Срабатывает сразу при клике
+            holdInterval = setInterval(action, 100); // Каждые 100мс при удержании
+        }
+        function stopHolding() { clearInterval(holdInterval); holdInterval = null; }
+
+        // Привязываем зажатие для Хитбокса
+        shrinkHitboxBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); startHolding(() => { hitboxPenalty += 5; updateCursorAura(); }); });
+        // Привязываем зажатие для Скорости
+        shrinkSpeedBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); startHolding(() => { speedMultiplier -= 0.5; if (speedMultiplier < 0.1) speedMultiplier = 0.1; updateCursorAura(); }); });
+
+        window.addEventListener('mouseup', stopHolding);
+        shrinkHitboxBtn.addEventListener('mouseleave', stopHolding);
+        shrinkSpeedBtn.addEventListener('mouseleave', stopHolding);
+
+        function updateCursorAura() {
+            let clickBonusRadius = speedMultiplier > 1 ? Math.floor((speedMultiplier - 1) * 20) : 0;
+            let totalRadius = 15 + clickBonusRadius - hitboxPenalty;
+            if (totalRadius < 5) totalRadius = 5;
+            aura.style.width = `${totalRadius * 2}px`;
+            aura.style.height = `${totalRadius * 2}px`;
+            hitboxEl.textContent = (clickBonusRadius - hitboxPenalty);
+            speedEl.textContent = speedMultiplier.toFixed(2);
+        }
+
+        function checkHit() {
+            let clickBonusRadius = speedMultiplier > 1 ? (speedMultiplier - 1) * 20 : 0;
+            let totalRadius = 15 + clickBonusRadius - hitboxPenalty;
+            if (totalRadius < 5) totalRadius = 5;
+            const tRect = target.getBoundingClientRect();
+            return Math.hypot(mouseX - (tRect.left + 25), mouseY - (tRect.top + 25)) < (25 + totalRadius);
+        }
+
+        function registerHit(x, y) {
+            score++; updateScoreUI(); speedMultiplier += 0.05;
+            const puddle = document.createElement('div');
+            puddle.classList.add('lava-puddle');
+            puddle.style.left = `${x - targetSize / 2}px`; puddle.style.top = `${y - targetSize / 2}px`;
+            container.appendChild(puddle);
+            changeDirection(); updateCursorAura();
+        }
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX; mouseY = e.clientY;
+            cursor.style.left = `${mouseX}px`; cursor.style.top = `${mouseY}px`;
+            aura.style.left = `${mouseX}px`; aura.style.top = `${mouseY}px`;
+            if (!isCasinoOpen && standoffMode && checkHit()) {
+                const tRect = target.getBoundingClientRect(); registerHit(tRect.left + 25, tRect.top + 25);
+            }
+        });
+
+        function move() {
+            if (!isCasinoOpen) {
+                let isSlowed = false;
+                document.querySelectorAll('.lava-puddle').forEach(puddle => {
+                    if (Math.hypot((posX + 25) - (parseFloat(puddle.style.left) + 25), (posY + 25) - (parseFloat(puddle.style.top) + 25)) < 45) isSlowed = true;
+                });
+                currentSpeed = isSlowed ? (baseSpeed * speedMultiplier) * 0.2 : (baseSpeed * speedMultiplier);
+                posX += dx * currentSpeed; posY += dy * currentSpeed;
+                if (posX <= 0 || posX >= window.innerWidth - targetSize) { dx *= -1; posX = Math.max(0, Math.min(posX, window.innerWidth - targetSize)); }
+                if (posY <= 0 || posY >= window.innerHeight - targetSize) { dy *= -1; posY = Math.max(0, Math.min(posY, window.innerHeight - targetSize)); }
+                target.style.left = `${posX}px`; target.style.top = `${posY}px`;
+                if (standoffMode && checkHit()) registerHit(posX + 25, posY + 25);
+            }
+            requestAnimationFrame(move);
+        }
+        function changeDirection() { angle = Math.random() * Math.PI * 2; dx = Math.cos(angle); dy = Math.sin(angle); }
+
+        container.addEventListener('mousedown', (e) => {
+            if (isCasinoOpen || e.target.closest('#ui') || e.target.closest('#sber-credit-container') || e.target === standoffBtn || e.target === casinoToggleBtn) return;
+            if (standoffMode) return;
+            if (checkHit() || e.target === target) registerHit(mouseX, mouseY);
+            else document.querySelectorAll('.lava-puddle').forEach(p => p.remove());
+        });
+
+        clearLavaBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); document.querySelectorAll('.lava-puddle').forEach(p => p.remove()); });
+        standoffBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); standoffMode = !standoffMode; cheatStatusEl.style.display = standoffMode ? 'block' : 'none'; });
+
+        // --- КАЗИНО ЛОГИКА ---
+        casinoToggleBtn.addEventListener('mousedown', (e) => { 
+            e.stopPropagation(); isCasinoOpen = true; casinoModal.style.display = 'block';
+            setTimeout(() => { casinoModal.classList.add('show'); }, 10);
+            cursor.classList.add('banana');
+        });
+
+        closeCasinoBtn.addEventListener('mousedown', (e) => { 
+            e.stopPropagation(); isCasinoOpen = false; casinoModal.classList.remove('show');
+            setTimeout(() => { casinoModal.style.display = 'none'; }, 300);
+            cursor.classList.remove('banana');
+        });
+
+        document.querySelectorAll('.nav-tab').forEach(tab => {
+            tab.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+                tab.classList.add('active');
+                document.querySelectorAll('.casino-screen').forEach(s => s.classList.remove('active'));
+                let targetScreen = document.getElementById(`screen-${tab.dataset.tab}`);
+                targetScreen.style.display = 'block';
+                setTimeout(() => { targetScreen.classList.add('active'); }, 20);
+            });
+        });
+
+        function getBet() { let b = parseInt(betInput.value); return (isNaN(b) || b <= 0) ? 5 : b; }
+
+        // СЛОТЫ
+        const slotItems = ['🔥', '💎', '🍋', '🍒', '💀'];
+        document.getElementById('spin-btn').addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            let bet = getBet();
+            if (score < bet) { casinoMsg.textContent = 'НЕТ ОЧКОВ!'; return; }
+            score -= bet; updateScoreUI();
+            let count = 0;
+            let anim = setInterval(() => {
+                document.getElementById('slot1').textContent = slotItems[Math.floor(Math.random() * slotItems.length)];
+                document.getElementById('slot2').textContent = slotItems[Math.floor(Math.random() * slotItems.length)];
+                document.getElementById('slot3').textContent = slotItems[Math.floor(Math.random() * slotItems.length)];
+                count++;
+                if (count > 8) {
+                    clearInterval(anim);
+                    let r1 = slotItems[Math.floor(Math.random() * slotItems.length)], r2 = slotItems[Math.floor(Math.random() * slotItems.length)], r3 = slotItems[Math.floor(Math.random() * slotItems.length)];
+                    document.getElementById('slot1').textContent = r1; document.getElementById('slot2').textContent = r2; document.getElementById('slot3').textContent = r3;
+                    if (r1 === r2 && r2 === r3) {
+                        score += bet * 5; casinoMsg.textContent = `ДЖЕКПОТ! +${bet * 5}`;
+                    } else if (r1 === r2 || r2 === r3 || r1 === r3) { score += bet * 2; casinoMsg.textContent = `Пара! Награда x2`; }
+                    else { casinoMsg.textContent = 'Слито.'; }
+                    updateScoreUI();
+                }
+            }, 60);
+        });
+
+        // РУЛЕТКА
+        let currentRotation = 0;
+        function playRoulette(chosenColor) {
+            let bet = getBet();
+            if (score < bet) { casinoMsg.textContent = 'Нищеброд!'; return; }
+            score -= bet; updateScoreUI();
+            let ball = document.getElementById('roulette-ball');
+            currentRotation += 720 + Math.random() * 360;
+            ball.style.transform = `rotate(${currentRotation}deg) scale(1.4)`;
+            setTimeout(() => {
+                let winColor = Math.random() > 0.5 ? 'red' : 'black';
+                ball.style.transform = `rotate(${currentRotation}deg) scale(1)`;
+                ball.textContent = winColor === 'red' ? '🔴' : '⚫';
+                if (chosenColor === winColor) { score += bet * 2; casinoMsg.textContent = `ВИН! +${bet * 2}`; }
+                else { casinoMsg.textContent = `ПРОИГРЫШ`; }
+                updateScoreUI();
+            }, 600);
+        }
+        document.getElementById('roll-red').addEventListener('mousedown', (e) => { e.stopPropagation(); playRoulette('red'); });
+        document.getElementById('roll-black').addEventListener('mousedown', (e) => { e.stopPropagation(); playRoulette('black'); });
+
+        // НАПЁРСТКИ
+        document.querySelectorAll('.thimble').forEach(th => {
+            th.addEventListener('mousedown', (e) => {
+                e.stopPropagation();
+                let bet = getBet();
+                if (score < bet) return;
+                score -= bet; updateScoreUI();
+                let winIdx = Math.floor(Math.random() * 3), clickIdx = parseInt(th.dataset.idx);
+                document.querySelectorAll('.thimble').forEach((t, idx) => {
+                    t.style.transform = 'translateY(-20px)';
+                    t.textContent = (idx === winIdx) ? '💎' : '💨';
+                });
+                setTimeout(() => {
+                    if (clickIdx === winIdx) { score += bet * 3; casinoMsg.textContent = `ПРИЗ X3!`; }
+                    else { casinoMsg.textContent = `ПУСТО`; }
+                    updateScoreUI();
+                    setTimeout(() => { document.querySelectorAll('.thimble').forEach(t => { t.textContent = '🪣'; t.style.transform = 'translateY(0)'; }); }, 1000);
+                }, 200);
+            });
+        });
+
+        setInterval(() => { if (!isCasinoOpen) { speedMultiplier += 0.20; updateCursorAura(); } }, 5000);
+        updateCursorAura(); move();
+    </script>
+</body>
+</html>
